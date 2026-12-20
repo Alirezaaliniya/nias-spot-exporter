@@ -26,6 +26,25 @@
     "128": "icons/icon128.png"
   },
   "permissions": ["activeTab", "scripting", "storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://panel.spotplayer.ir/*"],
+      "js": [
+        "src/shared/settings.js",
+        "src/shared/render.js",
+        "src/page/extractor.js",
+        "src/page/inline-export.js"
+      ],
+      "css": ["src/page/inline-export.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/icon48.png"],
+      "matches": ["https://panel.spotplayer.ir/*"]
+    }
+  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   }

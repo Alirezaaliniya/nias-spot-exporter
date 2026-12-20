@@ -15,16 +15,33 @@
     if (globalThis.NiasExtractor) return;
 
     const txt = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+    const toAsciiDigits = (s) =>
+        String(s ?? "")
+            .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+            .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+    const parseNum = (s) => parseInt(toAsciiDigits(s).replace(/\D/g, ""), 10) || 0;
+
+    const SILENT_CLASS = "nias-silent-expand";
+    const SILENT_STYLE_ID = "nias-silent-expand-style";
+
+    function ensureSilentStyle() {
+        if (document.getElementById(SILENT_STYLE_ID)) return;
+        const style = document.createElement("style");
+        style.id = SILENT_STYLE_ID;
+        style.textContent = `x-gi.${SILENT_CLASS} > x-ge { display: none !important; }`;
+        (document.head || document.documentElement).appendChild(style);
+    }
 
     const rowOf = (gi) => gi.querySelector(":scope > x-gr");
     const cell = (gi, id) => rowOf(gi)?.querySelector(`:scope > x-gd[id="${id}"]`) || null;
     const childItems = (list) => (list ? Array.from(list.children).filter((e) => e.localName === "x-gi") : []);
     const itemsList = (gi) => gi.querySelector(':scope > x-ge > x-grid[id="items"] > x-gl, :scope > x-ge > x-grid > x-gl');
+    const isExpanded = (gi) => gi.classList.contains("exp") || !!itemsList(gi);
     const idOf = (gi) => (gi.id || "").replace(/^i/, "");
 
     function nameOf(gi) {
         const c = cell(gi, "name");
-        return c ? txt(c.querySelector("a") || c) : "";
+        return c ? txt(c.querySelector("a, i") || c) : "";
     }
 
     function typeOf(gi) {
@@ -84,29 +101,32 @@
     }
 
     // Returns the item list of a course/segment row, expanding it if needed.
+    // Note: in flat-sibling mode, already-expanded segments (class="exp") have no
+    // child x-ge; clicking them would collapse and hide their sibling lessons.
     async function open(gi, opened) {
-        let list = itemsList(gi);
+        const list = itemsList(gi);
         if (list) return list;
+        if (gi.classList.contains("exp")) return null;
         if (!clickToggle(gi)) return null;
         opened.push(gi);
-        list = await waitFor(() => itemsList(gi));
-        if (list) await settle();
-        return list;
+        const mounted = await waitFor(() => itemsList(gi) || gi.classList.contains("exp"), 8000);
+        if (mounted) await settle();
+        return itemsList(gi);
     }
 
     // Expand every collapsed section of a list at once, then wait for all of
     // them together. Sections that did not open (e.g. accordion panels that
     // allow only one open row) are opened one by one later by open().
     async function openAll(segments, opened) {
-        const pending = segments.filter((gi) => !itemsList(gi) && clickToggle(gi));
+        const pending = segments.filter((gi) => !isExpanded(gi) && clickToggle(gi));
         if (!pending.length) return;
         opened.push(...pending);
         // first response can be slow (network); after that the rest should follow
         // quickly — if they don't, the panel probably allows one open row only.
-        await waitFor(() => pending.some((gi) => itemsList(gi)), 8000);
-        await waitFor(() => pending.every((gi) => itemsList(gi)), 1500);
+        await waitFor(() => pending.some((gi) => isExpanded(gi)), 8000);
+        await waitFor(() => pending.every((gi) => isExpanded(gi)), 1500);
         await settle();
-        const failed = pending.filter((gi) => !itemsList(gi));
+        const failed = pending.filter((gi) => !isExpanded(gi));
         // leave failed ones closed so open() can retry them cleanly
         for (const gi of failed) opened.splice(opened.indexOf(gi), 1);
     }
@@ -130,19 +150,20 @@
         const courses = courseRows().map((gi) => ({
             id: idOf(gi),
             title: nameOf(gi),
-            items: parseInt(txt(cell(gi, "items")), 10) || 0,
+            items: parseNum(txt(cell(gi, "items"))),
             size: txt(cell(gi, "size")),
-            expanded: !!itemsList(gi),
+            expanded: isExpanded(gi),
         }));
         return { ok: true, host: location.host, path: location.pathname, courses, licenses: licenseInfo() };
     }
 
-    async function extract(courseId, { restore = true } = {}) {
+    async function extract(courseId, { restore = true, silent = true } = {}) {
         const gi = courseRows().find((r) => idOf(r) === courseId);
         if (!gi) return { ok: false, error: "notfound" };
 
         const courseTitle = nameOf(gi) || "دوره";
-        const expected = parseInt(txt(cell(gi, "items")), 10) || 0;
+        const expected = parseNum(txt(cell(gi, "items")));
+        const wasCourseExpanded = isExpanded(gi);
         const opened = [];
         const chapters = [];
         let current = null;
@@ -157,15 +178,18 @@
         };
 
         async function walk(list) {
-            const items = childItems(list);
-            const segments = items.filter((it) => typeOf(it) === "segment");
+            const initialItems = childItems(list);
+            const segments = initialItems.filter((it) => typeOf(it) === "segment");
             progress.total += segments.length;
             await openAll(segments, opened);
 
+            // Re-read children after openAll so newly mounted flat-sibling lessons appear.
+            const items = childItems(list);
             for (const item of items) {
-                walked++;
                 const type = typeOf(item);
                 const title = nameOf(item);
+                if (!title) continue;
+                walked++;
                 if (type === "segment") {
                     const parent = current;
                     current = { title: title || "بخش", lessons: [] };
@@ -176,11 +200,16 @@
                         await walk(sub);
                         current = parent; // items after a nested section belong to the parent level
                     }
-                } else if (title) {
+                } else {
                     ensure().lessons.push({ title, time: txt(cell(item, "time")), type });
                     progress.items++;
                 }
             }
+        }
+
+        if (restore && silent && !wasCourseExpanded) {
+            ensureSilentStyle();
+            gi.classList.add(SILENT_CLASS);
         }
 
         progress = { running: true, total: 0, done: 0, items: 0 };
@@ -191,6 +220,7 @@
         } finally {
             progress.running = false;
             if (restore) for (const el of opened.reverse()) clickToggle(el);
+            gi.classList.remove(SILENT_CLASS);
         }
 
         const result = chapters.filter((ch) => ch.lessons.length || ch.title !== "سایر موارد");

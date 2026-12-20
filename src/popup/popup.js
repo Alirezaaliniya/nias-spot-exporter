@@ -160,9 +160,17 @@ async function runCourse(action) {
 
         if (action === "canvas" || action === "pdf") return openTab(EDITOR_URL + (action === "pdf" ? "#print" : ""));
 
-        exportFile(doc, await loadSettings(), action);
+        const settings = await loadSettings();
         const { lessons, walked, expected } = res.stats;
         const partial = expected && walked < expected ? ` (از ${expected} مورد، ${walked} مورد خوانده شد)` : "";
+
+        if (action === "copy") {
+            await copyDocText(doc, settings);
+            setStatus(`✓ ${lessons} جلسه در کلیپ‌بورد کپی شد${partial}`, partial ? "" : "ok");
+            return;
+        }
+
+        exportFile(doc, settings, action);
         setStatus(`✓ ${lessons} جلسه خروجی گرفته شد${partial}`, partial ? "" : "ok");
     } catch (e) {
         console.error(e);

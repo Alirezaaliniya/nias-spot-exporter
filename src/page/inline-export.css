@@ -1,0 +1,150 @@
+/* Injected course table export column & floating hover menu */
+
+x-gd.nias-export-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.nias-export-trigger {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    min-width: 0;
+    min-height: 0;
+    padding: 3px;
+    margin: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.nias-export-trigger:hover:not(:disabled) {
+    border-color: #4f46e5;
+    box-shadow: 0 3px 8px rgba(79, 70, 229, 0.2);
+    transform: translateY(-1px);
+}
+
+.nias-export-trigger:disabled {
+    opacity: 0.42;
+    filter: grayscale(0.85);
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.nias-export-trigger.is-loading {
+    opacity: 0.55;
+    cursor: progress;
+    pointer-events: none;
+}
+
+.nias-export-trigger img {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    display: block;
+    pointer-events: none;
+}
+
+/* Floating export hover menu */
+#nias-hover-menu,
+#nias-hover-menu * {
+    box-sizing: border-box;
+}
+
+#nias-hover-menu {
+    position: fixed;
+    z-index: 2147483646;
+    width: 196px;
+    padding: 8px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    direction: rtl;
+    font-family: "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+
+#nias-hover-menu.open {
+    display: flex;
+}
+
+#nias-hover-menu .nias-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 9px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    box-shadow: 0 1px 4px rgba(16, 24, 40, 0.12);
+    transition: filter 0.15s ease, transform 0.05s ease;
+}
+
+#nias-hover-menu .nias-menu-btn svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+#nias-hover-menu .nias-menu-btn:hover {
+    filter: brightness(1.08);
+}
+
+#nias-hover-menu .nias-menu-btn:active {
+    transform: translateY(1px);
+}
+
+#nias-hover-menu .nias-opt-doc { background: #2563eb; }
+#nias-hover-menu .nias-opt-txt { background: #0f766e; }
+#nias-hover-menu .nias-opt-json { background: #b45309; }
+#nias-hover-menu .nias-opt-pdf { background: #dc2626; }
+#nias-hover-menu .nias-opt-copy { background: #4f46e5; }
+
+/* Subtle feedback toast */
+#nias-export-toast {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    z-index: 2147483647;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #1f2430;
+    color: #ffffff;
+    font-family: "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
+    font-size: 13px;
+    direction: rtl;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+#nias-export-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+#nias-export-toast.ok {
+    background: #065f46;
+}
+
+#nias-export-toast.err {
+    background: #991b1b;
+}
